@@ -23,6 +23,7 @@ QB.API = (() => {
     "inocuidad",
     "incidencias",
     "calibres",
+    "campo",
   ];
   const TZ_OPS = "America/Lima";
   const BATCH_SIZE = 4; // 3G: un grupo chico termina y se borra; 10 se queda esperando

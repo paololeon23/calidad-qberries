@@ -128,6 +128,29 @@ var SHEETS = {
             'Brix', 'Acidez',
             'Hora registro'
     ]
+  },
+  campo: {
+    name: 'Verificacion Campo',
+    headers: [
+      'Fecha', 'Evaluador', 'Variedad', 'Lote', 'Módulo', 'Turno',
+      'Animales / contaminantes', 'Obs animales', 'AC animales',
+      'Mallas / cercos / accesos', 'Obs mallas', 'AC mallas',
+      'Charcos / agua en hileras', 'Obs charcos', 'AC charcos',
+      'Lavamanos en casetas', 'Obs lavamanos', 'AC lavamanos',
+      'Hileras limpias', 'Obs hileras', 'AC hileras',
+      'Rocío / fruta mojada', 'Obs rocío', 'AC rocío',
+      'Macetas caídas', 'Obs macetas', 'AC macetas',
+      'Alimentos alérgenos', 'Obs alérgenos', 'AC alérgenos',
+      'Personal BPAS', 'Obs personal BPAS', 'AC personal BPAS',
+      'Lavado de manos', 'Obs lavado manos', 'AC lavado manos',
+      'Baldes lavamanos', 'Obs baldes', 'AC baldes',
+      'Agua lavamanos', 'Obs agua lavamanos', 'AC agua lavamanos',
+      'Jabas y jarras', 'Obs jabas', 'AC jabas',
+      'Vehículos MP', 'Obs vehículos', 'AC vehículos',
+      'Casetas', 'Obs casetas', 'AC casetas',
+      'Parihuelas', 'Obs parihuelas', 'AC parihuelas',
+      'Hora registro'
+    ]
   }
 };
 
@@ -323,7 +346,7 @@ function roleColumn_(role) {
 function getFilters_(p) {
   p = p || {};
   var fecha = fechaKey_(p.fecha) || fechaKey_(new Date());
-        var types = ['calidad', 'descarte', 'caida', 'planta', 'bpa', 'inocuidad', 'incidencias', 'calibres'];
+        var types = ['calidad', 'descarte', 'caida', 'planta', 'bpa', 'inocuidad', 'incidencias', 'calibres', 'campo'];
   var evaluadores = [];
   var supervisores = [];
   var cosechadores = [];
@@ -380,7 +403,7 @@ function getSummary_(p) {
   var nameKey = normName_(name);
 
   var typeFilter = String(p.type || 'all').trim().toLowerCase();
-        var types = ['calidad', 'descarte', 'caida', 'planta', 'bpa', 'inocuidad', 'incidencias', 'calibres'];
+        var types = ['calidad', 'descarte', 'caida', 'planta', 'bpa', 'inocuidad', 'incidencias', 'calibres', 'campo'];
   if (typeFilter !== 'all') {
     if (SHEETS[typeFilter]) types = [typeFilter];
     else throw new Error('type inválido');
@@ -394,7 +417,8 @@ function getSummary_(p) {
     bpa: 0,
     inocuidad: 0,
           incidencias: 0,
-          calibres: 0
+          calibres: 0,
+          campo: 0
   };
   var notas = [];
   var pctCalidad = [];
@@ -487,7 +511,7 @@ function getSummary_(p) {
   if (topDefectos.length > 8) topDefectos = topDefectos.slice(0, 8);
 
   var total = porTipo.calidad + porTipo.descarte + porTipo.caida + porTipo.planta +
-          porTipo.bpa + porTipo.inocuidad + porTipo.incidencias + porTipo.calibres;
+          porTipo.bpa + porTipo.inocuidad + porTipo.incidencias + porTipo.calibres + porTipo.campo;
 
   return {
     ok: true,
@@ -1044,6 +1068,69 @@ function buildRow_(type, data, score, stamp, submittedAt) {
       'Contexto': data.contexto || '',
       'Acción correctiva': data.accion_correctiva || '',
       'Acción preventiva': data.accion_preventiva || '',
+      'Hora registro': formatHora_(submittedAt || stamp)
+    };
+  }
+
+  if (type === 'campo') {
+    function txt_(v) {
+      return v == null ? '' : String(v);
+    }
+    return {
+      'Fecha': canonFechaSave_(data.fecha, submittedAt || stamp),
+      'Evaluador': data.evaluador || '',
+      'Variedad': data.variedad || '',
+      'Lote': data.lote || '',
+      'Módulo': data.modulo || '',
+      'Turno': data.turno || '',
+      'Animales / contaminantes': txt_(data.animales),
+      'Obs animales': txt_(data.animales_obs),
+      'AC animales': txt_(data.animales_ac),
+      'Mallas / cercos / accesos': txt_(data.mallas),
+      'Obs mallas': txt_(data.mallas_obs),
+      'AC mallas': txt_(data.mallas_ac),
+      'Charcos / agua en hileras': txt_(data.charcos),
+      'Obs charcos': txt_(data.charcos_obs),
+      'AC charcos': txt_(data.charcos_ac),
+      'Lavamanos en casetas': txt_(data.lavamanos),
+      'Obs lavamanos': txt_(data.lavamanos_obs),
+      'AC lavamanos': txt_(data.lavamanos_ac),
+      'Hileras limpias': txt_(data.hileras),
+      'Obs hileras': txt_(data.hileras_obs),
+      'AC hileras': txt_(data.hileras_ac),
+      'Rocío / fruta mojada': txt_(data.rocio),
+      'Obs rocío': txt_(data.rocio_obs),
+      'AC rocío': txt_(data.rocio_ac),
+      'Macetas caídas': txt_(data.macetas),
+      'Obs macetas': txt_(data.macetas_obs),
+      'AC macetas': txt_(data.macetas_ac),
+      'Alimentos alérgenos': txt_(data.alergenos),
+      'Obs alérgenos': txt_(data.alergenos_obs),
+      'AC alérgenos': txt_(data.alergenos_ac),
+      'Personal BPAS': txt_(data.personal_bpas),
+      'Obs personal BPAS': txt_(data.personal_bpas_obs),
+      'AC personal BPAS': txt_(data.personal_bpas_ac),
+      'Lavado de manos': txt_(data.lavado_manos),
+      'Obs lavado manos': txt_(data.lavado_manos_obs),
+      'AC lavado manos': txt_(data.lavado_manos_ac),
+      'Baldes lavamanos': txt_(data.baldes),
+      'Obs baldes': txt_(data.baldes_obs),
+      'AC baldes': txt_(data.baldes_ac),
+      'Agua lavamanos': txt_(data.agua_lavamanos),
+      'Obs agua lavamanos': txt_(data.agua_lavamanos_obs),
+      'AC agua lavamanos': txt_(data.agua_lavamanos_ac),
+      'Jabas y jarras': txt_(data.jabas),
+      'Obs jabas': txt_(data.jabas_obs),
+      'AC jabas': txt_(data.jabas_ac),
+      'Vehículos MP': txt_(data.vehiculos),
+      'Obs vehículos': txt_(data.vehiculos_obs),
+      'AC vehículos': txt_(data.vehiculos_ac),
+      'Casetas': txt_(data.casetas),
+      'Obs casetas': txt_(data.casetas_obs),
+      'AC casetas': txt_(data.casetas_ac),
+      'Parihuelas': txt_(data.parihuelas),
+      'Obs parihuelas': txt_(data.parihuelas_obs),
+      'AC parihuelas': txt_(data.parihuelas_ac),
       'Hora registro': formatHora_(submittedAt || stamp)
     };
   }

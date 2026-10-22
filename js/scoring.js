@@ -492,7 +492,35 @@ QB.Scoring = (() => {
       return scoreChecklist(type, data);
     }
     if (type === "calibres") return scoreCalibres(data);
+    if (type === "campo") return scoreCampo(data);
     return { rows: [], nota: 0, calidadGlobal: "Malo", explain: null };
+  }
+
+  /** Verificación de campo: Cumple / No cumple por criterio. Sin nota global. */
+  function scoreCampo(data) {
+    const list = QB.CAMPO_CRITERIOS || [];
+    const rows = list.map((c) => {
+      const resultado = String(data[c.id] || "").trim();
+      return {
+        id: c.id,
+        item: c.label,
+        short: c.short,
+        count: null,
+        pct: null,
+        calificacion: resultado || "—",
+        observaciones: String(data[`${c.id}_obs`] || "").trim(),
+        accion: String(data[`${c.id}_ac`] || "").trim(),
+      };
+    });
+    const noCumple = rows.filter((r) => r.calificacion === "No cumple").length;
+    return {
+      rows,
+      nota: "",
+      calidadGlobal: noCumple ? "No conforme" : "Conforme",
+      explain: null,
+      cumple: rows.length - noCumple,
+      noCumple,
+    };
   }
 
   /** Cartillas: sin defectos % — solo registro / conforme */

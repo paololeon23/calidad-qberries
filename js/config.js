@@ -5,7 +5,7 @@ QB.CONFIG = {
   /** Endpoint codificado (uso interno) */
   _ep: "aHR0cHM6Ly9zY3JpcHQuZ29vZ2xlLmNvbS9tYWNyb3Mvcy9BS2Z5Y2J4cnI3NGV4a2RnNUtQLURkR3FXWEpWMFNYUFdGOFlac3BDUXdIam4zX2NCQjJGTWk0eURPNTR6Ykk4bElmWS1qajkvZXhlYw==",
   APP_NAME: "Q Berries · Calidad",
-  VERSION: "1.3.33",
+  VERSION: "1.3.34",
   /** URL pública HTTPS para QR / instalación Android */
   PUBLIC_URL: "https://calidad-qberries.netlify.app/install.html",
 };
@@ -327,7 +327,99 @@ QB.EVALS = {
     sheet: "Calibres",
     accent: "calibres",
   },
+  campo: {
+    id: "campo",
+    title: "Verificación de campo",
+    short: "Campo",
+    desc: "Criterios de cosecha e hileras",
+    sheet: "Verificacion Campo",
+    accent: "campo",
+  },
 };
+
+/** Criterios Cumple / No cumple — Verificación de campo (VF-04) */
+QB.CAMPO_CRITERIOS = [
+  {
+    id: "animales",
+    label: "Ausencia de animales, materiales extraños y contaminantes químicos en las hileras",
+    short: "Animales / contaminantes",
+  },
+  {
+    id: "mallas",
+    label: "Mallas, estructuras, cerco y accesos en buen estado",
+    short: "Mallas / cercos / accesos",
+  },
+  {
+    id: "charcos",
+    label: "Ausencia de charcos de agua y acumulación de agua en hileras",
+    short: "Charcos / agua en hileras",
+  },
+  {
+    id: "lavamanos",
+    label: "Lavamanos instalados en casetas con insumos de alcohol, jabón y papel toalla",
+    short: "Lavamanos en casetas",
+  },
+  {
+    id: "hileras",
+    label: "Hileras limpias en buen estado",
+    short: "Hileras limpias",
+  },
+  {
+    id: "rocio",
+    label: "Ausencia de rocío en fruta o fruta mojada",
+    short: "Rocío / fruta mojada",
+  },
+  {
+    id: "macetas",
+    label: "Ausencia de macetas caídas",
+    short: "Macetas caídas",
+  },
+  {
+    id: "alergenos",
+    label: "Ausencia de alimentos alérgenos en las hileras",
+    short: "Alimentos alérgenos",
+  },
+  {
+    id: "personal_bpas",
+    label: "Personal cumple con BPAS",
+    short: "Personal BPAS",
+  },
+  {
+    id: "lavado_manos",
+    label: "Personal cumple con el lavado de manos antes de ingresar a cosecha",
+    short: "Lavado de manos",
+  },
+  {
+    id: "baldes",
+    label: "Baldes de lavamanos en buen estado",
+    short: "Baldes lavamanos",
+  },
+  {
+    id: "agua_lavamanos",
+    label: "Agua de lavamanos en buen estado",
+    short: "Agua lavamanos",
+  },
+  {
+    id: "jabas",
+    label: "Jabas y jarras en buen estado y limpias",
+    short: "Jabas y jarras",
+  },
+  {
+    id: "vehiculos",
+    label: "Vehículos de transporte de MP en buen estado y con ausencia de materiales extraños y olores",
+    short: "Vehículos MP",
+  },
+  {
+    id: "casetas",
+    label: "Casetas en buen estado (estructuras y limpieza)",
+    short: "Casetas",
+  },
+  {
+    id: "parihuelas",
+    label: "Parihuelas limpias (sin presencia de moho)",
+    short: "Parihuelas",
+  },
+];
 
 /** Rangos de calibre. % = N° del rango ÷ N° bayas totales × 100 */
 QB.CALIBRES = [

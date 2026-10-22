@@ -455,6 +455,7 @@ QB.App = (() => {
     inocuidad: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V7l8-4z"/></svg>`,
     incidencias: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16" r="1" fill="currentColor"/></svg>`,
     calibres: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="14" r="3"/><circle cx="15" cy="11" r="4"/><circle cx="16" cy="17" r="2.2"/></svg>`,
+    campo: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16"/><path d="M6 19V9l3-2 3 3 3-4 3 3v10"/><path d="M9 19v-5h3v5"/></svg>`,
     chevron: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg>`,
     back: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>`,
     caret: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>`,
@@ -469,6 +470,7 @@ QB.App = (() => {
     inocuidad: "VF-02 · Inocuidad",
     incidencias: "VF-03 · Incidencias",
     calibres: "QC-05 · Calibres",
+    campo: "VF-04 · Campo",
   };
 
   function isChecklistType_(type) {
@@ -528,7 +530,7 @@ QB.App = (() => {
 
     const byType = stats?.byType || {};
     let total = 0;
-    ["calidad", "descarte", "caida", "planta", "bpa", "inocuidad", "incidencias", "calibres"].forEach((t) => {
+    ["calidad", "descarte", "caida", "planta", "bpa", "inocuidad", "incidencias", "calibres", "campo"].forEach((t) => {
       const n = Number(byType[t]) || 0;
       total += n;
       const el = $(`#kpi-tipo-${t}`);
@@ -1769,6 +1771,34 @@ QB.App = (() => {
           </div>
         </div>
       `;
+    } else if (state.type === "campo") {
+      const criterios = QB.CAMPO_CRITERIOS || [];
+      detalle = `
+        <div class="campo-check-list">
+          ${criterios
+            .map((c, i) => {
+              const val = String(state.data[c.id] || "");
+              const showExtra = val === "No cumple";
+              return `
+              <div class="campo-check" data-campo-id="${escapeAttr(c.id)}">
+                <div class="campo-check-top">
+                  <span class="campo-check-n">${i + 1}</span>
+                  <p class="campo-check-label">${escapeHtml(c.label)}</p>
+                </div>
+                <input type="hidden" name="${escapeAttr(c.id)}" id="field-${escapeAttr(c.id)}" value="${escapeAttr(val)}" />
+                <div class="campo-check-actions" role="group" aria-label="${escapeAttr(c.short)}">
+                  <button type="button" class="campo-check-btn ok${val === "Cumple" ? " is-on" : ""}" data-val="Cumple">Cumple</button>
+                  <button type="button" class="campo-check-btn bad${val === "No cumple" ? " is-on" : ""}" data-val="No cumple">No cumple</button>
+                </div>
+                <div class="campo-check-extra"${showExtra ? "" : " hidden"}>
+                  ${fieldHtml(`${c.id}_obs`, "Observaciones", { type: "textarea", placeholder: "Opcional..." })}
+                  ${fieldHtml(`${c.id}_ac`, "Acción correctiva", { type: "textarea", placeholder: "Opcional..." })}
+                </div>
+              </div>`;
+            })
+            .join("")}
+        </div>
+      `;
     }
 
     const checklist = isChecklistType_(state.type);
@@ -1786,7 +1816,7 @@ QB.App = (() => {
         ${fieldHtml("identificacion", "Identificación", { type: "text", required: true, placeholder: "Escribir...", autocomplete: "off" })}
       `
           : ""
-      : state.type === "calibres"
+      : state.type === "calibres" || state.type === "campo"
         ? `
         ${fieldHtml("fecha", "Fecha", { type: "date", required: true })}
         ${fieldHtml("evaluador", "Evaluador", { precise: true, required: true, placeholder: "Seleccionar..." })}
@@ -1823,8 +1853,8 @@ QB.App = (() => {
       </div>
       <div class="section-card">
         <div class="section-head">
-          <div class="section-title">Detalle</div>
-          <p class="section-sub">Complete los datos del protocolo.</p>
+          <div class="section-title">${state.type === "campo" ? "Criterios de verificación" : "Detalle"}</div>
+          <p class="section-sub">${state.type === "campo" ? "Marque Cumple o No cumple en cada requisito." : "Complete los datos del protocolo."}</p>
         </div>
         ${detalle}
       </div>
@@ -1846,6 +1876,33 @@ QB.App = (() => {
     bindPreciseFields();
     // Fecha del día: bloqueada (siempre hoy)
     bindLiveValidation();
+    bindCampoChecks_();
+  }
+
+  function bindCampoChecks_() {
+    const root = $("#form-root");
+    if (!root || state.type !== "campo") return;
+    if (!root.dataset.qbCampoBound) {
+      root.dataset.qbCampoBound = "1";
+      root.addEventListener("click", (ev) => {
+        const btn = ev.target?.closest?.(".campo-check-btn");
+        if (!btn || !root.contains(btn)) return;
+        const card = btn.closest(".campo-check");
+        if (!card) return;
+        const id = card.getAttribute("data-campo-id");
+        const val = btn.getAttribute("data-val") || "";
+        const hidden = card.querySelector(`#field-${id}`) || card.querySelector(`input[name="${id}"]`);
+        if (hidden) {
+          hidden.value = val;
+          hidden.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        card.querySelectorAll(".campo-check-btn").forEach((b) => b.classList.toggle("is-on", b === btn));
+        const extra = card.querySelector(".campo-check-extra");
+        if (extra) extra.hidden = val !== "No cumple";
+        card.classList.remove("error");
+        if (state.data) state.data[id] = val;
+      });
+    }
   }
 
   function accentColor(type) {
@@ -1859,6 +1916,7 @@ QB.App = (() => {
         inocuidad: "#6B4C9A",
         incidencias: "#B45309",
         calibres: "#1565C0",
+        campo: "#0F766E",
       }[type] || "var(--qb-green)"
     );
   }
@@ -2285,6 +2343,10 @@ QB.App = (() => {
     if (state.type === "calibres") {
       return ["fecha", "evaluador", "variedad", "lote", "modulo", "turno", "peso_muestra"];
     }
+    if (state.type === "campo") {
+      const base = ["fecha", "evaluador", "variedad", "lote", "modulo", "turno"];
+      return base.concat((QB.CAMPO_CRITERIOS || []).map((c) => c.id));
+    }
     const required = ["fecha", "evaluador", "supervisor", "variedad", "lote", "modulo", "turno"];
     if (state.type === "calidad") required.push("cosechador", "tamano_muestra");
     else if (state.type === "descarte") required.push("tamano_muestra");
@@ -2399,11 +2461,14 @@ QB.App = (() => {
 
     if (markFields && $("#form-root")) {
       $$("#form-root .field").forEach((f) => f.classList.remove("error"));
+      $$("#form-root .campo-check").forEach((f) => f.classList.remove("error"));
       for (const name of required) {
         if (isEmptyRequired(name, d[name])) {
           ok = false;
           const field = $(`#form-root [data-field="${name}"]`);
           if (field) field.classList.add("error");
+          const card = $(`#form-root .campo-check[data-campo-id="${name}"]`);
+          if (card) card.classList.add("error");
         }
       }
     } else {
@@ -2655,6 +2720,55 @@ QB.App = (() => {
                     return `<tr class="${mark.trim()}">
                       <td>${escapeHtml(r.item)}</td>
                       <td>${r.count != null ? r.count : "—"}</td>
+                    </tr>`;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+      bindResumenAcc_();
+      return;
+    }
+    if (state.type === "campo") {
+      const rows = s.rows || [];
+      const cumple = Number(s.cumple) || rows.filter((r) => r.calificacion === "Cumple").length;
+      const noCumple = Number(s.noCumple) || rows.filter((r) => r.calificacion === "No cumple").length;
+      tableEl.hidden = false;
+      tableEl.innerHTML = `
+        <div class="resumen-acc is-open">
+          <button type="button" class="resumen-acc-btn" aria-expanded="true">
+            Criterios · ${cumple} cumple · ${noCumple} no cumple
+          </button>
+          <div class="resumen-acc-panel">
+            <table class="resumen-table">
+              <thead><tr><th>Criterio</th><th>Resultado</th></tr></thead>
+              <tbody>
+                ${rows
+                  .map((r) => {
+                    const mark =
+                      r.calificacion === "No cumple"
+                        ? " is-warn"
+                        : r.calificacion === "Cumple"
+                          ? " is-ok"
+                          : "";
+                    const extra = [
+                      r.observaciones ? `Obs: ${r.observaciones}` : "",
+                      r.accion ? `AC: ${r.accion}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
+                    return `<tr class="${mark.trim()}">
+                      <td>${escapeHtml(r.short || r.item || "")}${
+                        extra ? `<div class="resumen-campo-note">${escapeHtml(extra)}</div>` : ""
+                      }</td>
+                      <td><span class="pill ${
+                        r.calificacion === "Cumple"
+                          ? "excelente"
+                          : r.calificacion === "No cumple"
+                            ? "malo"
+                            : "na"
+                      }">${escapeHtml(r.calificacion || "—")}</span></td>
                     </tr>`;
                   })
                   .join("")}
