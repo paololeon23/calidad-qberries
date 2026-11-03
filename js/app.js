@@ -482,10 +482,14 @@ QB.App = (() => {
     return type === "inocuidad" || type === "incidencias";
   }
 
+  /** Ocultas del inicio: Inocuidad e Incidencias. La lógica sigue por si hay pendientes viejos. */
+  const HIDDEN_EVALS_ = new Set(["inocuidad", "incidencias"]);
+
   function renderHome() {
     const drafts = readAllDrafts_();
     const grid = $("#eval-grid");
     grid.innerHTML = Object.values(QB.EVALS)
+      .filter((e) => !HIDDEN_EVALS_.has(e.id))
       .map(
         (e, i) => `
       <button type="button" class="eval-card" data-type="${e.id}" style="--i:${i}">
@@ -2733,47 +2737,44 @@ QB.App = (() => {
     if (state.type === "campo") {
       const rows = s.rows || [];
       const cumple = Number(s.cumple) || rows.filter((r) => r.calificacion === "Cumple").length;
-      const noCumple = Number(s.noCumple) || rows.filter((r) => r.calificacion === "No cumple").length;
+      const noRows = rows.filter((r) => r.calificacion === "No cumple");
+      const noCumple = Number(s.noCumple) || noRows.length;
       tableEl.hidden = false;
       tableEl.innerHTML = `
         <div class="resumen-acc is-open">
           <button type="button" class="resumen-acc-btn" aria-expanded="true">
-            Criterios · ${cumple} cumple · ${noCumple} no cumple
+            ${
+              noCumple
+                ? `No cumple · ${noCumple} de ${rows.length}`
+                : `Todo cumple · ${cumple} criterios`
+            }
           </button>
           <div class="resumen-acc-panel">
-            <table class="resumen-table">
+            ${
+              noRows.length
+                ? `<table class="resumen-table">
               <thead><tr><th>Criterio</th><th>Resultado</th></tr></thead>
               <tbody>
-                ${rows
+                ${noRows
                   .map((r) => {
-                    const mark =
-                      r.calificacion === "No cumple"
-                        ? " is-warn"
-                        : r.calificacion === "Cumple"
-                          ? " is-ok"
-                          : "";
                     const extra = [
                       r.observaciones ? `Obs: ${r.observaciones}` : "",
                       r.accion ? `AC: ${r.accion}` : "",
                     ]
                       .filter(Boolean)
                       .join(" · ");
-                    return `<tr class="${mark.trim()}">
+                    return `<tr class="is-warn">
                       <td>${escapeHtml(r.short || r.item || "")}${
                         extra ? `<div class="resumen-campo-note">${escapeHtml(extra)}</div>` : ""
                       }</td>
-                      <td><span class="pill ${
-                        r.calificacion === "Cumple"
-                          ? "excelente"
-                          : r.calificacion === "No cumple"
-                            ? "malo"
-                            : "na"
-                      }">${escapeHtml(r.calificacion || "—")}</span></td>
+                      <td><span class="pill malo">No cumple</span></td>
                     </tr>`;
                   })
                   .join("")}
               </tbody>
-            </table>
+            </table>`
+                : `<p class="resumen-campo-note">Ningún criterio en No cumple.</p>`
+            }
           </div>
         </div>`;
       bindResumenAcc_();
