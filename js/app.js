@@ -1823,14 +1823,19 @@ QB.App = (() => {
         </div>
       `;
     } else if (state.type === "biometria") {
-      const medida = (m) =>
-        fieldHtml(m.id, m.label, {
+      const medida = (m) => {
+        const html = fieldHtml(m.id, m.label, {
           type: "number",
           min: 0,
           step: m.entero ? "1" : "0.01",
           inputmode: m.entero ? "numeric" : "decimal",
           placeholder: m.entero ? "00" : "0.00",
         });
+        // Tallos y altura van juntos, con el título del color de los grupos
+        if (m.grupo) return html;
+        const solo = m.id === "tallos_viveros" ? " bio-row-start" : "";
+        return html.replace('class="field"', `class="field bio-field-title${solo}"`);
+      };
       detalle = `
         <div class="lote-block">
           ${fieldHtml("lote", "Lote", { precise: true, required: true, placeholder: "Seleccionar lote..." })}
@@ -1843,7 +1848,13 @@ QB.App = (() => {
         ${bioNavHtml_()}
         ${fieldHtml("flujo", "Flujo", { precise: true, required: true, placeholder: "Seleccionar..." })}
         <div class="calibres-lab">
-          ${(QB.BIOMETRIA_MEDICIONES || []).map(medida).join("")}
+          ${(QB.BIOMETRIA_MEDICIONES || [])
+            .map((m, i, all) =>
+              (m.grupo && m.grupo !== all[i - 1]?.grupo
+                ? `<div class="bio-med-title">${escapeHtml(m.grupo)}</div>`
+                : "") + medida(m)
+            )
+            .join("")}
         </div>
       `;
       labSection = `
@@ -3306,7 +3317,12 @@ QB.App = (() => {
         <div class="bio-res-head"><span>Muestra ${n}</span><span>${escapeHtml(m.flujo)}</span></div>
         <dl>
           ${(QB.BIOMETRIA_MEDICIONES || [])
-            .map((d) => `<div><dt>${escapeHtml(d.label)}</dt><dd>${bioHas_(m, [d.id]) ? escapeHtml(m[d.id]) : "—"}</dd></div>`)
+            .map((d, i, all) =>
+              (d.grupo && d.grupo !== all[i - 1]?.grupo
+                ? `<div class="bio-res-group"><dt>${escapeHtml(d.grupo)}</dt></div>`
+                : "") +
+              `<div><dt>${escapeHtml(d.label)}</dt><dd>${bioHas_(m, [d.id]) ? escapeHtml(m[d.id]) : "—"}</dd></div>`
+            )
             .join("")}
         </dl>
         ${textos

@@ -839,6 +839,9 @@ body.is-desktop .qb-toast-stack {
 .bio-nav button { min-width: 40px; height: 40px; border: 1px solid #e3e6e3; border-radius: 12px; background: #fff; font: inherit; font-size: 20px; font-weight: 800; }
 .bio-nav button:disabled { opacity: .35; }
 .bio-nav .bio-add { padding: 0 12px; font-size: 13px; border-color: #9D2A6B; color: #9D2A6B; }
+.calibres-lab > .bio-med-title { grid-column: 1 / -1; margin: 4px 0 -6px; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #9D2A6B; }
+.calibres-lab > .bio-row-start { grid-column: 1; }
+.bio-res-sample dl > div.bio-res-group { justify-content: flex-start; padding: 10px 0 4px; border-bottom: 0; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #9D2A6B; }
 .bio-res-lote { display: grid; gap: 2px; text-align: left; min-width: 0; }
 .bio-res-side { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .bio-res-sample { padding: 12px 14px; }
@@ -1912,6 +1915,7 @@ body.is-desktop .qb-toast-stack {
   border-color: var(--qb-forest);
   box-shadow: 0 0 0 3px rgba(31, 61, 42, 0.1);
 }
+.calibres-lab > .bio-field-title label { color: #9D2A6B; font-weight: 800; }
 
 .campo-check-list {
   display: grid;
