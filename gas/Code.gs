@@ -151,6 +151,17 @@ var SHEETS = {
       'Parihuelas', 'Obs parihuelas', 'AC parihuelas',
       'Hora registro'
     ]
+  },
+  biometria: {
+    name: 'Biometria',
+    headers: [
+      'Fecha', 'Evaluador', 'Variedad', 'Lote', 'Módulo', 'Turno', 'N° muestra', 'Flujo',
+      'Yemas visibles', 'Yemas hinchadas', 'Yemas abiertas',
+      'Altura 1', 'Altura 2', 'Altura 3', 'Diámetro', 'Altura de planta',
+      'N° basales', 'N° Tiping',
+      'Comentarios', 'Observación', 'Acción correctiva',
+      'Hora registro'
+    ]
   }
 };
 
@@ -346,7 +357,7 @@ function roleColumn_(role) {
 function getFilters_(p) {
   p = p || {};
   var fecha = fechaKey_(p.fecha) || fechaKey_(new Date());
-        var types = ['calidad', 'descarte', 'caida', 'planta', 'bpa', 'inocuidad', 'incidencias', 'calibres', 'campo'];
+        var types = ['calidad', 'descarte', 'caida', 'planta', 'bpa', 'inocuidad', 'incidencias', 'calibres', 'campo', 'biometria'];
   var evaluadores = [];
   var supervisores = [];
   var cosechadores = [];
@@ -403,7 +414,7 @@ function getSummary_(p) {
   var nameKey = normName_(name);
 
   var typeFilter = String(p.type || 'all').trim().toLowerCase();
-        var types = ['calidad', 'descarte', 'caida', 'planta', 'bpa', 'inocuidad', 'incidencias', 'calibres', 'campo'];
+        var types = ['calidad', 'descarte', 'caida', 'planta', 'bpa', 'inocuidad', 'incidencias', 'calibres', 'campo', 'biometria'];
   if (typeFilter !== 'all') {
     if (SHEETS[typeFilter]) types = [typeFilter];
     else throw new Error('type inválido');
@@ -418,7 +429,8 @@ function getSummary_(p) {
     inocuidad: 0,
           incidencias: 0,
           calibres: 0,
-          campo: 0
+          campo: 0,
+          biometria: 0
   };
   var notas = [];
   var pctCalidad = [];
@@ -511,7 +523,7 @@ function getSummary_(p) {
   if (topDefectos.length > 8) topDefectos = topDefectos.slice(0, 8);
 
   var total = porTipo.calidad + porTipo.descarte + porTipo.caida + porTipo.planta +
-          porTipo.bpa + porTipo.inocuidad + porTipo.incidencias + porTipo.calibres + porTipo.campo;
+          porTipo.bpa + porTipo.inocuidad + porTipo.incidencias + porTipo.calibres + porTipo.campo + porTipo.biometria;
 
   return {
     ok: true,
@@ -622,7 +634,7 @@ function appendOneEvaluation_(ss, body) {
   var def = SHEETS[type];
   var sheet = ss.getSheetByName(def.name);
   if (!sheet) sheet = ensureSheet_(ss, def.name, def.headers);
-  if (type === 'calibres') alignCalibresHeaders_(sheet, def.headers);
+  if (type === 'calibres' || type === 'biometria') alignCalibresHeaders_(sheet, def.headers);
 
   var data = body.data || {};
   var score = body.score || {};
@@ -732,7 +744,7 @@ function saveBatch_(body) {
       var def = SHEETS[typeKey];
       var sheet = ss.getSheetByName(def.name);
       if (!sheet) sheet = ensureSheet_(ss, def.name, def.headers);
-      if (typeKey === 'calibres') alignCalibresHeaders_(sheet, def.headers);
+      if (typeKey === 'calibres' || typeKey === 'biometria') alignCalibresHeaders_(sheet, def.headers);
             var headers = def.headers;
 
       var group = byType[typeKey];
@@ -1132,6 +1144,38 @@ function buildRow_(type, data, score, stamp, submittedAt) {
       'Obs parihuelas': txt_(data.parihuelas_obs),
       'AC parihuelas': txt_(data.parihuelas_ac),
       'Hora registro': formatHora_(submittedAt || stamp)
+    };
+  }
+
+  if (type === 'biometria') {
+    function med_(v) {
+      if (v === '' || v == null) return '';
+      var num = Number(v);
+      return isFinite(num) ? num : '';
+    }
+    return {
+      'Fecha': canonFechaSave_(data.fecha, submittedAt || stamp),
+      'Evaluador': data.evaluador || '',
+      'Variedad': data.variedad || '',
+      'Lote': data.lote || '',
+      'Módulo': data.modulo || '',
+      'Turno': data.turno || '',
+      'N° muestra': med_(data.muestra),
+      'Flujo': data.flujo || '',
+      'Yemas visibles': med_(data.yemas_visibles),
+      'Yemas hinchadas': med_(data.yemas_hinchadas),
+      'Yemas abiertas': med_(data.yemas_abiertas),
+      'Altura 1': med_(data.altura_1),
+      'Altura 2': med_(data.altura_2),
+      'Altura 3': med_(data.altura_3),
+      'Diámetro': med_(data.diametro),
+      'Altura de planta': med_(data.altura_planta),
+      'N° basales': med_(data.basales),
+      'N° Tiping': med_(data.tiping),
+      'Comentarios': data.comentario || '',
+      'Observación': data.observacion || '',
+      'Acción correctiva': data.accion_correctiva || '',
+      'Hora registro': formatHora_(data.medido_en || submittedAt || stamp)
     };
   }
 

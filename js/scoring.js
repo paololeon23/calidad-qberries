@@ -493,6 +493,7 @@ QB.Scoring = (() => {
     }
     if (type === "calibres") return scoreCalibres(data);
     if (type === "campo") return scoreCampo(data);
+    if (type === "biometria") return scoreBiometria(data);
     return { rows: [], nota: 0, calidadGlobal: "Malo", explain: null };
   }
 
@@ -521,6 +522,16 @@ QB.Scoring = (() => {
       cumple: rows.length - noCumple,
       noCumple,
     };
+  }
+
+  /** Biometría: solo mediciones, sin nota ni calificación. */
+  function scoreBiometria(data) {
+    const rows = (QB.BIOMETRIA_MEDICIONES || []).map((m) => {
+      const raw = data[m.id];
+      const n = raw === "" || raw == null ? null : Number(raw);
+      return { id: m.id, item: m.label, count: Number.isFinite(n) ? n : null, pct: null, calificacion: null };
+    });
+    return { rows, nota: "", calidadGlobal: "", explain: null };
   }
 
   /** Cartillas: sin defectos % — solo registro / conforme */

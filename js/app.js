@@ -32,6 +32,7 @@ QB.App = (() => {
   function saveDraft_() {
     try {
       if (!state.type || (state.screen !== "form" && state.screen !== "resumen")) return;
+      if (state.type === "biometria" && state.screen === "form") bioSync_();
       const data =
         state.screen === "form" && $("#form-root")
           ? { ...state.data, ...readFormSafe_() }
@@ -61,6 +62,9 @@ QB.App = (() => {
   function draftIsMeaningful_(d) {
     if (!d || !d.data) return false;
     if (d.score) return true;
+    if (Array.isArray(d.data.muestras)) {
+      return !!String(d.data.evaluador || "").trim() || d.data.muestras.some((m) => !bioIsEmpty_(m));
+    }
     return Object.keys(d.data).some((k) => {
       if (k === "fecha") return false;
       const v = d.data[k];
@@ -73,7 +77,7 @@ QB.App = (() => {
       const all = readAllDrafts_();
       const d = all[type];
       if (!d || !d.data) return null;
-      if (d.at && Date.now() - d.at > 7 * 24 * 60 * 60 * 1000) {
+      if (type !== "biometria" && d.at && Date.now() - d.at > 7 * 24 * 60 * 60 * 1000) {
         clearDraft_(type);
         return null;
       }
@@ -456,6 +460,7 @@ QB.App = (() => {
     incidencias: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16" r="1" fill="currentColor"/></svg>`,
     calibres: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="14" r="3"/><circle cx="15" cy="11" r="4"/><circle cx="16" cy="17" r="2.2"/></svg>`,
     campo: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16"/><path d="M6 19V9l3-2 3 3 3-4 3 3v10"/><path d="M9 19v-5h3v5"/></svg>`,
+    biometria: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>`,
     chevron: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg>`,
     back: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>`,
     caret: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>`,
@@ -471,6 +476,7 @@ QB.App = (() => {
     incidencias: "VF-03 · Incidencias",
     calibres: "QC-05 · Calibres",
     campo: "VF-04 · Campo",
+    biometria: "VF-05 · Biometría",
   };
 
   function isChecklistType_(type) {
@@ -534,7 +540,7 @@ QB.App = (() => {
 
     const byType = stats?.byType || {};
     let total = 0;
-    ["calidad", "descarte", "caida", "planta", "bpa", "inocuidad", "incidencias", "calibres", "campo"].forEach((t) => {
+    ["calidad", "descarte", "caida", "planta", "bpa", "inocuidad", "incidencias", "calibres", "campo", "biometria"].forEach((t) => {
       const n = Number(byType[t]) || 0;
       total += n;
       const el = $(`#kpi-tipo-${t}`);
@@ -984,6 +990,19 @@ QB.App = (() => {
     root.classList.toggle("is-done", !!opts.doneState);
   }
 
+  /** Avisa una sola vez cuando se borraron pendientes vencidos. */
+  function noticeExpired_() {
+    const n = QB.API.takeExpired?.() || 0;
+    if (!n) return;
+    feedback({
+      title: "Pendientes vencidos",
+      text: `Se eliminaron ${n} registro${n === 1 ? "" : "s"} de días anteriores. No se enviaron.`,
+      type: "info",
+      confirmText: "Entendido",
+      cancelText: null,
+    });
+  }
+
   function pendingSafe_() {
     try {
       return QB.API.pendingCount() || 0;
@@ -1079,7 +1098,6 @@ QB.App = (() => {
       if (QB.API.whenReady) await QB.API.whenReady();
       const result = await QB.API.flushUntilEmpty({
         signal: transferAbort_.signal,
-        dropStale,
         singlePass: true,
         onProgress: (p) => {
           setTransferUi_({
@@ -1622,6 +1640,7 @@ QB.App = (() => {
     const evalDef = QB.EVALS[state.type];
     const form = $("#form-root");
     syncFechaHoy();
+    if (state.type === "biometria") bioLoad_();
     $("#form-title").textContent = evalDef.title;
     $("#form-desc").textContent = EVAL_CODES[state.type] || evalDef.desc;
     $("#screen-form").style.setProperty("--accent", accentColor(state.type));
@@ -1803,6 +1822,42 @@ QB.App = (() => {
             .join("")}
         </div>
       `;
+    } else if (state.type === "biometria") {
+      const medida = (m) =>
+        fieldHtml(m.id, m.label, {
+          type: "number",
+          min: 0,
+          step: m.entero ? "1" : "0.01",
+          inputmode: m.entero ? "numeric" : "decimal",
+          placeholder: m.entero ? "00" : "0.00",
+        });
+      detalle = `
+        <div class="lote-block">
+          ${fieldHtml("lote", "Lote", { precise: true, required: true, placeholder: "Seleccionar lote..." })}
+          <div class="field-row field-row-auto">
+            ${fieldHtml("modulo", "Módulo", { readonly: true, required: true, placeholder: "Según lote" })}
+            ${fieldHtml("turno", "Turno", { readonly: true, required: true, placeholder: "Según lote" })}
+          </div>
+        </div>
+        ${fieldHtml("variedad", "Variedad", { precise: true, required: true, placeholder: "Elegir..." })}
+        ${bioNavHtml_()}
+        ${fieldHtml("flujo", "Flujo", { precise: true, required: true, placeholder: "Seleccionar..." })}
+        <div class="calibres-lab">
+          ${(QB.BIOMETRIA_MEDICIONES || []).map(medida).join("")}
+        </div>
+      `;
+      labSection = `
+        <div class="section-card">
+          <div class="section-head">
+            <div class="section-title">Comentarios de la muestra</div>
+            <p class="section-sub">Opcional.</p>
+          </div>
+          ${fieldHtml("comentario", "Comentarios", { type: "textarea", placeholder: "Opcional..." })}
+          ${fieldHtml("observacion", "Observación", { type: "textarea", placeholder: "Opcional..." })}
+          ${fieldHtml("accion_correctiva", "Acción correctiva", { type: "textarea", placeholder: "Opcional..." })}
+          <button type="button" class="bio-del" data-bio="del">Quitar esta muestra</button>
+        </div>
+      `;
     }
 
     const checklist = isChecklistType_(state.type);
@@ -1820,6 +1875,11 @@ QB.App = (() => {
         ${fieldHtml("identificacion", "Identificación", { type: "text", required: true, placeholder: "Escribir...", autocomplete: "off" })}
       `
           : ""
+      : state.type === "biometria"
+        ? `
+        ${fieldHtml("fecha", "Fecha", { type: "date", required: true })}
+        ${fieldHtml("evaluador", "Evaluador", { precise: true, required: true, placeholder: "Seleccionar..." })}
+      `
       : state.type === "calibres" || state.type === "campo"
         ? `
         ${fieldHtml("fecha", "Fecha", { type: "date", required: true })}
@@ -1857,8 +1917,8 @@ QB.App = (() => {
       </div>
       <div class="section-card">
         <div class="section-head">
-          <div class="section-title">${state.type === "campo" ? "Criterios de verificación" : "Detalle"}</div>
-          <p class="section-sub">${state.type === "campo" ? "Marque Cumple o No cumple en cada requisito." : "Complete los datos del protocolo."}</p>
+          <div class="section-title">${state.type === "campo" ? "Criterios de verificación" : state.type === "biometria" ? "Ubicación · Lote" : "Detalle"}</div>
+          <p class="section-sub">${state.type === "campo" ? "Marque Cumple o No cumple en cada requisito." : state.type === "biometria" ? "Cambie de lote según su ruta y agregue muestras." : "Complete los datos del protocolo."}</p>
         </div>
         ${detalle}
       </div>
@@ -1881,6 +1941,22 @@ QB.App = (() => {
     // Fecha del día: bloqueada (siempre hoy)
     bindLiveValidation();
     bindCampoChecks_();
+    bindBio_();
+    if (state.type === "biometria") bioRestoreVariedad_();
+  }
+
+  /** Al pintar, el lote vuelve a poner su variedad de catálogo: respetar la de la muestra */
+  function bioRestoreVariedad_() {
+    const v = bioCurrent_().variedad;
+    if (!v) return;
+    const hidden = $("#field-variedad");
+    const span = $("#trig-variedad")?.querySelector(".value, .placeholder");
+    if (hidden) hidden.value = v;
+    if (span) {
+      span.className = "value";
+      span.textContent = v;
+    }
+    state.data.variedad = v;
   }
 
   function bindCampoChecks_() {
@@ -1921,6 +1997,7 @@ QB.App = (() => {
         incidencias: "#B45309",
         calibres: "#1565C0",
         campo: "#0F766E",
+        biometria: "#9D2A6B",
       }[type] || "var(--qb-green)"
     );
   }
@@ -2155,7 +2232,13 @@ QB.App = (() => {
           const l = QB.Data && QB.Data.findLote(val);
           return l ? QB.Data.loteLabel(l) : val;
         },
-        onChange: (opt) => applyLote(opt),
+        onChange: (opt) => {
+          applyLote(opt);
+          if (state.type !== "biometria") return;
+          const L = resolveLoteEntry_(opt);
+          const cod = String(L?.codLote || opt?.raw?.codLote || opt?.id || "");
+          setTimeout(() => bioSwitchLote_(cod), 0);
+        },
       },
       variedad: {
         title: "Elegir variedad",
@@ -2206,6 +2289,13 @@ QB.App = (() => {
         searchPlaceholder: "Buscar...",
         dynamic: true,
         getOptions: (q) => filterCatalog(QB.CHECKLISTS?.inocuidad?.estados || [], q),
+      },
+      flujo: {
+        title: "Elegir flujo",
+        searchPlaceholder: "Buscar...",
+        dynamic: true,
+        getOptions: (q) =>
+          filterCatalog((QB.BIOMETRIA_FLUJOS || []).map((f) => ({ id: f, label: f })), q),
       },
       implicacion: {
         title: "Elegir implicación",
@@ -2351,6 +2441,9 @@ QB.App = (() => {
       const base = ["fecha", "evaluador", "variedad", "lote", "modulo", "turno"];
       return base.concat((QB.CAMPO_CRITERIOS || []).map((c) => c.id));
     }
+    if (state.type === "biometria") {
+      return ["fecha", "evaluador", "variedad", "lote", "flujo"];
+    }
     const required = ["fecha", "evaluador", "supervisor", "variedad", "lote", "modulo", "turno"];
     if (state.type === "calidad") required.push("cosechador", "tamano_muestra");
     else if (state.type === "descarte") required.push("tamano_muestra");
@@ -2491,6 +2584,7 @@ QB.App = (() => {
   let resumenBusy_ = false;
   function goResumen() {
     if (resumenBusy_ || state.saving) return;
+    if (state.type === "biometria") return bioResumen_();
     resumenBusy_ = true;
     try {
       syncFechaHoy();
@@ -2516,6 +2610,7 @@ QB.App = (() => {
   }
 
   function renderResumen() {
+    if (state.type === "biometria") return bioRenderResumen_();
     const evalDef = QB.EVALS[state.type];
     const s = state.score;
     const d = state.data;
@@ -2864,6 +2959,7 @@ QB.App = (() => {
 
   async function save() {
     if (!state.score || !state.type || state.saving) return;
+    if (state.type === "biometria") return bioSave_();
 
     syncFechaHoy();
     if (state.data) state.data.fecha = todayISO();
@@ -2937,6 +3033,366 @@ QB.App = (() => {
         saveBtn.disabled = false;
         saveBtn.removeAttribute("aria-busy");
       }
+    }
+  }
+
+  /* ——— Biometría: ruta por lotes y muestras ——— */
+  function bioTexts_() {
+    return ["comentario", "observacion", "accion_correctiva"];
+  }
+
+  function bioMedidas_() {
+    return (QB.BIOMETRIA_MEDICIONES || []).map((m) => m.id);
+  }
+
+  function bioHas_(m, keys) {
+    return keys.some((k) => m && m[k] !== "" && m[k] != null);
+  }
+
+  function bioIsEmpty_(m) {
+    return !bioHas_(m, bioMedidas_()) && !bioHas_(m, bioTexts_());
+  }
+
+  function bioNew_(base) {
+    return {
+      cid: QB.API.newClientId(),
+      at: "",
+      codLote: base?.codLote || "",
+      lote: base?.lote || "",
+      modulo: base?.modulo || "",
+      turno: base?.turno || "",
+      variedad: base?.variedad || "",
+      flujo: "", // siempre se elige en cada muestra
+    };
+  }
+
+  function bioCurrent_() {
+    const d = state.data;
+    if (!Array.isArray(d.muestras) || !d.muestras.length) {
+      d.muestras = [bioNew_()];
+      d.actual = 0;
+    }
+    d.actual = Math.min(Math.max(0, Number(d.actual) || 0), d.muestras.length - 1);
+    return d.muestras[d.actual];
+  }
+
+  /** Lo escrito en pantalla → muestra actual */
+  function bioSync_() {
+    if (state.type !== "biometria" || !$('#form-root [name="flujo"]')) return;
+    const m = bioCurrent_();
+    const f = readForm();
+    ["flujo", ...bioMedidas_(), ...bioTexts_()].forEach((k) => {
+      m[k] = f[k] ?? "";
+    });
+    // La variedad solo se copia si el lote en pantalla es el de esta muestra
+    if (m.codLote && (f.codLote || f.lote) === m.codLote && f.variedad) m.variedad = f.variedad;
+    if (f.evaluador) state.data.evaluador = f.evaluador;
+    if (bioIsEmpty_(m)) m.at = "";
+    else if (!m.at) m.at = new Date().toISOString();
+  }
+
+  /** Muestra actual → campos del formulario */
+  function bioLoad_() {
+    const m = bioCurrent_();
+    ["flujo", ...bioMedidas_(), ...bioTexts_()].forEach((k) => {
+      state.data[k] = m[k] ?? "";
+    });
+    ["codLote", "modulo", "turno", "variedad"].forEach((k) => {
+      state.data[k] = m[k] || "";
+    });
+    state.data.lote = m.codLote || "";
+  }
+
+  /** Guarda lo escrito, quita el foco y cambia de muestra */
+  function bioGo_(change) {
+    bioSync_();
+    document.activeElement?.blur?.();
+    change();
+    renderForm();
+    saveDraft_();
+    $("#form-root .bio-route")?.closest(".section-card")?.scrollIntoView({ block: "start" });
+  }
+
+  function bioSwitchLote_(cod) {
+    if (state.type !== "biometria" || !cod) return;
+    const cur = bioCurrent_();
+    if (cur.codLote === cod) return;
+    bioGo_(() => {
+      const list = state.data.muestras;
+      const L = QB.Data?.findLote?.(cod);
+      const place = {
+        codLote: cod,
+        lote: L ? String(L.lote) : cod,
+        modulo: L?.modulo || "",
+        turno: L?.turno != null ? String(L.turno) : "",
+        variedad: (L && QB.Data.mapVariedad(L.variedad)) || "",
+      };
+      if (!cur.codLote) {
+        Object.assign(cur, place, { variedad: place.variedad || cur.variedad });
+        return;
+      }
+      if (bioIsEmpty_(cur)) list.splice(state.data.actual, 1);
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i].codLote === cod) {
+          state.data.actual = i;
+          return;
+        }
+      }
+      list.push(bioNew_(place));
+      state.data.actual = list.length - 1;
+    });
+  }
+
+  /** Índices de las muestras del mismo lote que la actual */
+  function bioSameLote_() {
+    const cur = bioCurrent_();
+    return state.data.muestras.reduce((a, m, i) => (m.codLote === cur.codLote ? a.concat(i) : a), []);
+  }
+
+  function bioNavHtml_() {
+    const cur = bioCurrent_();
+    const same = bioSameLote_();
+    const pos = same.indexOf(state.data.actual);
+    const lots = new Map();
+    state.data.muestras.forEach((m) => {
+      if (!m.codLote) return;
+      lots.set(m.codLote, { lote: m.lote, n: (lots.get(m.codLote)?.n || 0) + 1 });
+    });
+    const chips = [...lots]
+      .map(
+        ([cod, v]) =>
+          `<button type="button" class="bio-chip${cod === cur.codLote ? " is-on" : ""}" data-bio="lote" data-cod="${escapeAttr(cod)}">Lote ${escapeHtml(v.lote)} · ${v.n}</button>`
+      )
+      .join("");
+    return `
+      <div class="bio-route">${chips}</div>
+      <div class="bio-nav">
+        <span class="bio-nav-label">Muestra</span>
+        <button type="button" data-bio="prev" aria-label="Muestra anterior"${pos <= 0 ? " disabled" : ""}>‹</button>
+        <strong>${pos + 1} / ${same.length}</strong>
+        <button type="button" data-bio="next" aria-label="Muestra siguiente"${pos >= same.length - 1 ? " disabled" : ""}>›</button>
+        <button type="button" class="bio-add" data-bio="add">+ Muestra</button>
+      </div>`;
+  }
+
+  function bindBio_() {
+    const root = $("#form-root");
+    if (!root || root.dataset.qbBioBound) return;
+    root.dataset.qbBioBound = "1";
+    root.addEventListener("click", async (ev) => {
+      const btn = ev.target?.closest?.("[data-bio]");
+      if (!btn || state.type !== "biometria") return;
+      const action = btn.dataset.bio;
+      bioSync_();
+      const cur = bioCurrent_();
+      const same = bioSameLote_();
+      const pos = same.indexOf(state.data.actual);
+      if (action === "prev" || action === "next") {
+        const to = same[pos + (action === "next" ? 1 : -1)];
+        if (to != null) bioGo_(() => (state.data.actual = to));
+      } else if (action === "lote") {
+        bioSwitchLote_(btn.dataset.cod);
+      } else if (action === "add") {
+        if (!cur.codLote) return toast("Elige el lote primero", "error");
+        if (!bioHas_(cur, bioMedidas_())) return toast("Llena esta muestra antes de agregar otra", "error");
+        bioGo_(() => {
+          const at = same[same.length - 1] + 1;
+          state.data.muestras.splice(at, 0, bioNew_(cur));
+          state.data.actual = at;
+        });
+      } else if (action === "del") {
+        const ok = await feedback({
+          title: "¿Quitar esta muestra?",
+          text: "Se borra lo escrito en esta muestra.",
+          type: "warn",
+          confirmText: "Quitar",
+          cancelText: "Seguir",
+        });
+        if (!ok) return;
+        bioGo_(() => {
+          state.data.muestras.splice(state.data.actual, 1);
+          // Quedarse en el mismo lote: anterior, o la que seguía
+          const to = pos > 0 ? same[pos - 1] : same.length > 1 ? same[1] - 1 : state.data.actual - 1;
+          state.data.actual = Math.max(0, to);
+        });
+      }
+    });
+  }
+
+  /** Muestras con datos, numeradas por lote */
+  function bioFilled_() {
+    const count = {};
+    return (state.data.muestras || [])
+      .filter((m) => !bioIsEmpty_(m))
+      .map((m) => {
+        count[m.codLote] = (count[m.codLote] || 0) + 1;
+        return { m, n: count[m.codLote] };
+      });
+  }
+
+  function bioProblem_(m) {
+    if (!m.codLote) return ["lote", "Falta elegir el lote"];
+    if (!m.variedad) return ["variedad", "Falta la variedad"];
+    if (!m.flujo) return ["flujo", "Falta el flujo"];
+    if (!bioHas_(m, bioMedidas_())) return ["", "Hay una muestra sin mediciones"];
+    if (bioMedidas_().some((k) => Number(m[k]) < 0)) return ["", "Las mediciones no pueden ser negativas"];
+    return null;
+  }
+
+  function bioResumen_() {
+    bioSync_();
+    const evaluador = readPersonField_("evaluador");
+    if (!evaluador) {
+      $('#form-root [data-field="evaluador"]')?.classList.add("error");
+      return toast("Elige el evaluador", "error");
+    }
+    state.data.evaluador = evaluador;
+    const list = bioFilled_();
+    if (!list.length) return toast("Ingresa al menos una medición", "error");
+    for (const { m } of list) {
+      const bad = bioProblem_(m);
+      if (!bad) continue;
+      bioGo_(() => (state.data.actual = state.data.muestras.indexOf(m)));
+      if (bad[0]) $(`#form-root [data-field="${bad[0]}"]`)?.classList.add("error");
+      return toast(bad[1], "error");
+    }
+    document.activeElement?.blur?.();
+    state.score = { rows: [], nota: "", calidadGlobal: "" };
+    $("#progress-fill").style.width = "100%";
+    renderResumen();
+    showScreen("resumen");
+    saveDraft_();
+  }
+
+  function bioRenderResumen_() {
+    const list = bioFilled_();
+    const groups = new Map();
+    list.forEach((x) => {
+      if (!groups.has(x.m.codLote)) groups.set(x.m.codLote, []);
+      groups.get(x.m.codLote).push(x);
+    });
+    $("#resumen-title").textContent = QB.EVALS.biometria.title;
+    $("#resumen-sub").textContent = "Resumen de la ruta";
+    updateStatusUI();
+    $("#resumen-meta").innerHTML = [
+      ["Evaluador", personDisplay(state.data.evaluador)],
+      ["Lotes", groups.size],
+      ["Muestras", list.length],
+    ]
+      .map(([k, v]) => `<div class="meta-row"><span class="k">${k}</span><span class="v">${escapeHtml(v)}</span></div>`)
+      .join("");
+    const acc = $("#resumen-acciones");
+    if (acc) {
+      acc.hidden = true;
+      acc.innerHTML = "";
+    }
+    const box = $("#formula-box");
+    if (box) box.hidden = true;
+
+    const textos = [
+      { id: "comentario", label: "Comentarios" },
+      { id: "observacion", label: "Observación" },
+      { id: "accion_correctiva", label: "Acción correctiva" },
+    ];
+    const sample = ({ m, n }) => `
+      <div class="bio-res-sample">
+        <div class="bio-res-head"><span>Muestra ${n}</span><span>${escapeHtml(m.flujo)}</span></div>
+        <dl>
+          ${(QB.BIOMETRIA_MEDICIONES || [])
+            .map((d) => `<div><dt>${escapeHtml(d.label)}</dt><dd>${bioHas_(m, [d.id]) ? escapeHtml(m[d.id]) : "—"}</dd></div>`)
+            .join("")}
+        </dl>
+        ${textos
+          .filter((d) => bioHas_(m, [d.id]))
+          .map((d) => `<div class="bio-res-text"><strong>${d.label}</strong><p>${escapeHtml(m[d.id])}</p></div>`)
+          .join("")}
+      </div>`;
+
+    const table = $("#resumen-table");
+    table.hidden = false;
+    // Un bloque por lote; solo el primero abierto
+    table.innerHTML = [...groups.values()]
+      .map((items, i) => {
+        const first = items[0].m;
+        const open = i === 0;
+        return `
+          <div class="resumen-acc${open ? " is-open" : ""}">
+            <button type="button" class="resumen-acc-btn" aria-expanded="${open}">
+              <span class="bio-res-lote">
+                <span class="resumen-acc-title">Lote ${escapeHtml(first.lote)}</span>
+                <span class="resumen-acc-count">${escapeHtml(first.modulo)} · Turno ${escapeHtml(first.turno)} · ${escapeHtml(first.variedad)}</span>
+              </span>
+              <span class="bio-res-side">
+                <span class="resumen-acc-count">${items.length} muestra${items.length === 1 ? "" : "s"}</span>
+                <span class="resumen-acc-chevron" aria-hidden="true">${ICONS.caret}</span>
+              </span>
+            </button>
+            <div class="resumen-acc-panel"${open ? "" : " hidden"}>${items.map(sample).join("")}</div>
+          </div>`;
+      })
+      .join("");
+    table.querySelectorAll(".resumen-acc-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const wrap = btn.closest(".resumen-acc");
+        const panel = wrap.querySelector(".resumen-acc-panel");
+        const show = panel.hidden;
+        panel.hidden = !show;
+        btn.setAttribute("aria-expanded", String(show));
+        wrap.classList.toggle("is-open", show);
+      });
+    });
+  }
+
+  /** Una fila por muestra. El borrador solo se borra si TODAS quedaron en el celular. */
+  async function bioSave_() {
+    const list = bioFilled_();
+    if (!list.length) return;
+    state.saving = true;
+    const saveBtn = $("#btn-save");
+    if (saveBtn) saveBtn.disabled = true;
+    setLoading(true, "Guardando muestras...");
+    try {
+      for (const { m, n } of list) {
+        const data = {
+          fecha: QB.API.localDayKey(m.at || undefined),
+          medido_en: m.at,
+          evaluador: state.data.evaluador,
+          variedad: m.variedad,
+          lote: m.lote,
+          codLote: m.codLote,
+          modulo: m.modulo,
+          turno: m.turno,
+          muestra: n,
+          flujo: m.flujo,
+        };
+        [...bioMedidas_(), ...bioTexts_()].forEach((k) => {
+          data[k] = m[k] ?? "";
+        });
+        await QB.API.submit({
+          type: "biometria",
+          sheet: QB.EVALS.biometria.sheet,
+          clientId: m.cid,
+          data,
+          score: { rows: [] },
+        });
+      }
+      clearEvalSession();
+      goHome();
+      renderHome();
+      renderOpsPanel();
+      const s = list.length === 1 ? "" : "s";
+      toast(
+        navigator.onLine
+          ? `${list.length} muestra${s} guardada${s}`
+          : "Guardado sin conexión. Se enviará cuando vuelva Internet.",
+        navigator.onLine ? "ok" : "info"
+      );
+    } catch (_) {
+      toast("No se guardó todo. Tus datos siguen aquí: pulsa GUARDAR otra vez.", "error");
+    } finally {
+      state.saving = false;
+      setLoading(false);
+      if (saveBtn) saveBtn.disabled = false;
     }
   }
 
@@ -3044,6 +3500,7 @@ QB.App = (() => {
     });
     let queueUiTimer = null;
     window.addEventListener("qb:queue", (ev) => {
+      noticeExpired_();
       // Chip: usar count del evento si viene (O(1)); no recorrer cola
       const n = ev?.detail?.count;
       if (typeof n === "number") {
@@ -3170,6 +3627,7 @@ QB.App = (() => {
       if (QB.API.whenReady) await QB.API.whenReady();
       updateStatusUI();
       renderOpsPanel();
+      noticeExpired_();
       // Al abrir con Internet: enviar pendientes ≤12 h en segundo plano
       if (navigator.onLine) syncPending(false);
       // Si el cierre de día quedó a medias, reanudar modo transferencia

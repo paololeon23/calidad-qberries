@@ -1,5 +1,5 @@
 /* Q Berries Calidad — Service Worker · todo local en caché */
-const CACHE = "qb-calidad-v244";
+const CACHE = "qb-calidad-v251";
 const ASSETS = [
   "./",
   "./index.html",

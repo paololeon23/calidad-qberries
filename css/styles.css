@@ -827,6 +827,30 @@ body.is-desktop .qb-toast-stack {
 .eval-card[data-type="incidencias"] { --accent: #B45309; }
 .eval-card[data-type="calibres"] { --accent: #1565C0; }
 .eval-card[data-type="campo"] { --accent: #0F766E; }
+.eval-card[data-type="biometria"] { --accent: #9D2A6B; }
+
+/* Biometría: ruta de lotes y muestras */
+.bio-route { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.bio-route:empty { display: none; }
+.bio-chip { border: 1px solid #e3e6e3; background: #fff; border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 700; }
+.bio-chip.is-on { border-color: #9D2A6B; background: #9D2A6B; color: #fff; }
+.bio-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px; border: 1px solid #e3e6e3; border-radius: 14px; }
+.bio-nav-label { flex: 1; font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.bio-nav button { min-width: 40px; height: 40px; border: 1px solid #e3e6e3; border-radius: 12px; background: #fff; font: inherit; font-size: 20px; font-weight: 800; }
+.bio-nav button:disabled { opacity: .35; }
+.bio-nav .bio-add { padding: 0 12px; font-size: 13px; border-color: #9D2A6B; color: #9D2A6B; }
+.bio-res-lote { display: grid; gap: 2px; text-align: left; min-width: 0; }
+.bio-res-side { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.bio-res-sample { padding: 12px 14px; }
+.bio-res-sample + .bio-res-sample { border-top: 6px solid #F1F4F2; }
+.bio-res-head { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #9D2A6B; }
+.bio-res-sample dl { margin: 0; }
+.bio-res-sample dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #EEF1EF; font-size: 0.84rem; }
+.bio-res-sample dt { font-weight: 600; }
+.bio-res-sample dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bio-res-text { margin-top: 8px; font-size: 0.84rem; }
+.bio-res-text p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bio-del { width: 100%; margin-top: 8px; padding: 12px; border: 0; background: transparent; color: #B42318; font: inherit; font-weight: 700; }
 
 .eval-top { display: none; }
 .eval-icon {

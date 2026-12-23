@@ -5,7 +5,7 @@ QB.CONFIG = {
   /** Endpoint codificado (uso interno) */
   _ep: "aHR0cHM6Ly9zY3JpcHQuZ29vZ2xlLmNvbS9tYWNyb3Mvcy9BS2Z5Y2J4cnI3NGV4a2RnNUtQLURkR3FXWEpWMFNYUFdGOFlac3BDUXdIam4zX2NCQjJGTWk0eURPNTR6Ykk4bElmWS1qajkvZXhlYw==",
   APP_NAME: "Q Berries · Calidad",
-  VERSION: "1.3.35",
+  VERSION: "1.3.42",
   /** URL pública HTTPS para QR / instalación Android */
   PUBLIC_URL: "https://calidad-qberries.netlify.app/install.html",
 };
@@ -335,7 +335,30 @@ QB.EVALS = {
     sheet: "Verificacion Campo",
     accent: "campo",
   },
+  biometria: {
+    id: "biometria",
+    title: "Biometría",
+    short: "Biometría",
+    desc: "Yemas, alturas y desarrollo de planta",
+    sheet: "Biometria",
+    accent: "biometria",
+  },
 };
+
+/** Mediciones de Biometría (VF-05). entero = conteo; si no, admite decimales. */
+QB.BIOMETRIA_FLUJOS = ["Flujo 1", "Flujo 2", "Flujo 3"];
+QB.BIOMETRIA_MEDICIONES = [
+  { id: "yemas_visibles", label: "Yemas visibles", entero: true },
+  { id: "yemas_hinchadas", label: "Yemas hinchadas", entero: true },
+  { id: "yemas_abiertas", label: "Yemas abiertas", entero: true },
+  { id: "altura_1", label: "Altura 1" },
+  { id: "altura_2", label: "Altura 2" },
+  { id: "altura_3", label: "Altura 3" },
+  { id: "diametro", label: "Diámetro" },
+  { id: "altura_planta", label: "Altura de planta" },
+  { id: "basales", label: "N° basales", entero: true },
+  { id: "tiping", label: "N° Tiping", entero: true },
+];
 
 /** Criterios Cumple / No cumple — Verificación de campo (VF-04) */
 QB.CAMPO_CRITERIOS = [

@@ -24,6 +24,7 @@ QB.API = (() => {
     "incidencias",
     "calibres",
     "campo",
+    "biometria",
   ];
   const TZ_OPS = "America/Lima";
   const BATCH_SIZE = 4; // 3G: un grupo chico termina y se borra; 10 se queda esperando
@@ -41,6 +42,7 @@ QB.API = (() => {
   let idbReady = null;
   let dbPromise_ = null;
   let syncing = false;
+  let expiredCount = 0;
   let syncAbortCtrl = null;
   let watchdogFired = false;
   let syncStartedAt = 0;
@@ -505,6 +507,8 @@ QB.API = (() => {
       }
     }
     refreshPendingCount_();
+    // Al abrir la app: fuera los pendientes vencidos, haya o no Internet
+    await dropExpiredPending_();
     // Persistir unificado en IDB y retirar LS legacy (evita pegar main thread)
     if (window.indexedDB) {
       try {
@@ -629,11 +633,16 @@ QB.API = (() => {
   }
 
   /**
-   * Paso 2: quita solo pendientes de más de 8 h que no son de hoy.
+   * Regla de campo: un pendiente que no es de hoy y tiene más de 8 h ya no se envía ni se guarda.
    * Se queda el día en curso y lo iniciado dentro de esas 8 h.
    */
-  async function dropPendingOtherDays_() {
-    await ensureReady_();
+  function takeExpired() {
+    const n = expiredCount;
+    expiredCount = 0;
+    return n;
+  }
+
+  async function dropExpiredPending_() {
     const today = todayKey();
     const now = Date.now();
     const staleMs = 8 * 60 * 60 * 1000;
@@ -642,7 +651,7 @@ QB.API = (() => {
     for (let i = 0; i < memQueue.length; i++) {
       const q = memQueue[i];
       if (!q) continue;
-      if (q.status === "sent") {
+      if (q.status === "sent" || q.status === "sending") {
         keep.push(q);
         continue;
       }
@@ -659,12 +668,15 @@ QB.API = (() => {
     const ids = dropIds.filter(Boolean);
     if (!ids.length) return 0;
     memQueue = keep;
+    expiredCount += ids.length;
     refreshPendingCount_();
     try {
       await idbMutateBatch_([], ids);
     } catch (_) {}
     try {
-      localStorage.setItem(QUEUE_KEY, JSON.stringify(memQueue));
+      // La copia vieja en localStorage no debe revivirlos
+      if (window.indexedDB) localStorage.removeItem(QUEUE_KEY);
+      else localStorage.setItem(QUEUE_KEY, JSON.stringify(memQueue));
     } catch (_) {}
     emitQueue_();
     return ids.length;
@@ -1335,6 +1347,11 @@ QB.API = (() => {
     if (syncing) {
       return { sent: 0, remain: pendingCount(), busy: true };
     }
+    // App abierta de un día para otro: nada vencido llega a enviarse
+    await dropExpiredPending_();
+    if (syncing) {
+      return { sent: 0, remain: pendingCount(), busy: true };
+    }
     if (!navigator.onLine) {
       if (pendingCount() > 0) armOnlineRetry_();
       return { sent: 0, remain: pendingCount(), offline: true };
@@ -1539,7 +1556,7 @@ QB.API = (() => {
    */
   async function flushUntilEmpty(opts = {}) {
     await ensureReady_();
-    if (opts.dropStale) await dropPendingOtherDays_();
+    await dropExpiredPending_();
     const onProgress = typeof opts.onProgress === "function" ? opts.onProgress : null;
     const signal = opts.signal || null;
     const single = opts.singlePass !== false;
@@ -1712,7 +1729,7 @@ QB.API = (() => {
     getQueue,
     pendingCount,
     pendingOldCount,
-    dropPendingOtherDays: dropPendingOtherDays_,
+    takeExpired,
     isSyncing,
     whenReady,
     getLastSyncAt: getLastSyncAt_,

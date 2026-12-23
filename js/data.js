@@ -145,6 +145,9 @@ QB.Data = (() => {
     const e = String(etapa || "")
       .trim()
       .toUpperCase();
+    // Primero el número romano completo: "IV" y "III" también contienen "I"
+    const roman = e.match(/\b(IV|III)\b/);
+    if (roman) return roman[1];
     if (e.includes("II")) return "II";
     if (e.includes("I") || e.includes("LICAPA")) return "I";
     return "";
@@ -199,9 +202,10 @@ QB.Data = (() => {
     });
 
     lotes.sort((a, b) => {
-      const na = Number(a.lote) || 0;
-      const nb = Number(b.lote) || 0;
-      return na !== nb ? na - nb : String(a.etapa).localeCompare(String(b.etapa));
+      // "208A" o "449B" quedan junto a su número, no al inicio de la lista
+      const na = parseInt(a.lote, 10) || 0;
+      const nb = parseInt(b.lote, 10) || 0;
+      return na !== nb ? na - nb : String(a.lote).localeCompare(String(b.lote));
     });
   }
 
