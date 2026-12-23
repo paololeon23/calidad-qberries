@@ -1,7 +1,7 @@
 {
   "tipo": "evaluadores",
   "uso": "Lista fija del campo Evaluador en las 4 evaluaciones.",
-  "count": 74,
+  "count": 75,
   "updatedAt": "2026-09-09",
   "byDni": {
     "18078464": {
@@ -63,6 +63,9 @@
     },
     "60461308": {
       "nombre": "ALCANTARA VIGO DANIEL ELIAS"
+    },
+    "60467254": {
+      "nombre": "RIOS MEDINA DAHIRA MICAELA"
     },
     "60532091": {
       "nombre": "CARRANZA MAMANI LUIS ANDERSON"

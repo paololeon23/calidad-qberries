@@ -1563,7 +1563,7 @@ body.is-desktop .qb-toast-stack {
   outline: none;
   font-weight: 500;
   line-height: 1.25;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: none; /* el foco se marca al instante */
 }
 .field textarea {
   min-height: 72px;

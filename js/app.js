@@ -2482,11 +2482,12 @@ QB.App = (() => {
     if (isDefectField(name)) return;
     const field = $(`#form-root [data-field="${name}"]`);
     if (!field) return;
-    const data = readForm();
     if (!requiredNames().includes(name)) {
       field.classList.remove("error");
       return;
     }
+    // Leer todo el formulario solo cuando el campo es obligatorio
+    const data = readForm();
     if (isEmptyRequired(name, data[name])) field.classList.add("error");
     else field.classList.remove("error");
   }
@@ -2503,6 +2504,8 @@ QB.App = (() => {
 
   function autoGrowTextarea_(el) {
     if (!el || el.tagName !== "TEXTAREA") return;
+    // El navegador ya ajusta el alto solo (field-sizing): medir a mano provoca saltos
+    if (window.CSS?.supports?.("field-sizing", "content") && el.closest(".field")) return;
     const cs = window.getComputedStyle(el);
     const maxH = parseFloat(cs.maxHeight);
     el.style.height = "auto";
@@ -2535,8 +2538,12 @@ QB.App = (() => {
       refreshFieldError("turno");
     }
     refreshDefectLiveRatings();
-    saveDraft_();
+    // Al teclear, guardar el borrador en la pausa; al salir del campo ("change"), al instante
+    clearTimeout(draftTimer_);
+    if (e.type === "input") draftTimer_ = setTimeout(saveDraft_, 250);
+    else saveDraft_();
   }
+  let draftTimer_ = 0;
 
   function bindLiveValidation() {
     const root = $("#form-root");
