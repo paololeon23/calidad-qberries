@@ -1874,7 +1874,7 @@ body.is-desktop .qb-toast-stack {
   gap: 6px;
 }
 .calibres-lab > .field label {
-  min-height: 2.4em;
+  min-height: 2.5em;
   display: flex;
   align-items: flex-end;
   font-size: 0.72rem;

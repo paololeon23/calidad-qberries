@@ -1,5 +1,5 @@
 /* Q Berries Calidad — Service Worker · todo local en caché */
-const CACHE = "qb-calidad-v256";
+const CACHE = "qb-calidad-v259";
 const ASSETS = [
   "./",
   "./index.html",
@@ -51,18 +51,22 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // El ícono instalado abre "index.html?source=pwa": misma página, misma copia guardada
+  const isPage = req.mode === "navigate";
+  const key = isPage ? url.origin + url.pathname : req;
+
   // Caché primero (offline total). Si hay red, actualiza en segundo plano.
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(key).then((cached) => {
       const fetched = fetch(req)
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
+            caches.open(CACHE).then((c) => c.put(key, copy));
           }
           return res;
         })
-        .catch(() => cached);
+        .catch(async () => cached || (isPage && (await caches.match("./index.html"))) || Response.error());
       return cached || fetched;
     })
   );
