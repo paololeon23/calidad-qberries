@@ -3171,6 +3171,7 @@ QB.App = (() => {
     const cur = bioCurrent_();
     const same = bioSameLote_();
     const pos = same.indexOf(state.data.actual);
+    const nums = bioNumber_(same.map((i) => state.data.muestras[i])).map((x) => x.n);
     const lots = new Map();
     state.data.muestras.forEach((m) => {
       if (!m.codLote) return;
@@ -3187,7 +3188,7 @@ QB.App = (() => {
       <div class="bio-nav">
         <span class="bio-nav-label">Muestra</span>
         <button type="button" data-bio="prev" aria-label="Muestra anterior"${pos <= 0 ? " disabled" : ""}>‹</button>
-        <strong>${pos + 1} / ${same.length}</strong>
+        <strong>${nums[pos]} / ${Math.max(...nums)}</strong>
         <button type="button" data-bio="next" aria-label="Muestra siguiente"${pos >= same.length - 1 ? " disabled" : ""}>›</button>
         <button type="button" class="bio-add" data-bio="add">+ Muestra</button>
       </div>`;
@@ -3237,15 +3238,67 @@ QB.App = (() => {
     });
   }
 
+  /* Contador local de N° muestra por día y lote. Solo avanza al guardar. */
+  const BIO_COUNT_KEY = "qb_bio_counter";
+
+  function bioDay_(m) {
+    return QB.API.localDayKey(m?.at || undefined) || QB.API.todayKey();
+  }
+
+  function bioCountRead_() {
+    try {
+      const c = JSON.parse(localStorage.getItem(BIO_COUNT_KEY) || "{}");
+      return c && typeof c === "object" ? c : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function bioCountEntry_(all, day, cod) {
+    if (!all[day]) all[day] = {};
+    if (!all[day][cod]) all[day][cod] = { last: 0, ids: {} };
+    const e = all[day][cod];
+    if (!e.ids) e.ids = {};
+    e.last = Number(e.last) || 0;
+    return e;
+  }
+
+  function bioCountWrite_(all) {
+    try {
+      const keep = Object.keys(all).sort().slice(-7);
+      const out = {};
+      keep.forEach((d) => (out[d] = all[d]));
+      localStorage.setItem(BIO_COUNT_KEY, JSON.stringify(out));
+    } catch (_) {}
+  }
+
+  function bioCountCommit_(m, n) {
+    const all = bioCountRead_();
+    const e = bioCountEntry_(all, bioDay_(m), m.codLote);
+    e.ids[m.cid] = n;
+    e.last = Math.max(e.last, n);
+    bioCountWrite_(all);
+  }
+
+  /** Numera en orden: sigue desde el último N° guardado de ese lote hoy */
+  function bioNumber_(list) {
+    const all = bioCountRead_();
+    const run = {};
+    return list.map((m) => {
+      const day = bioDay_(m);
+      const key = `${day}|${m.codLote}`;
+      const e = all[day]?.[m.codLote];
+      if (run[key] == null) run[key] = Number(e?.last) || 0;
+      const fixed = Number(e?.ids?.[m.cid]) || 0;
+      if (fixed) return { m, n: fixed };
+      run[key] += 1;
+      return { m, n: run[key] };
+    });
+  }
+
   /** Muestras con datos, numeradas por lote */
   function bioFilled_() {
-    const count = {};
-    return (state.data.muestras || [])
-      .filter((m) => !bioIsEmpty_(m))
-      .map((m) => {
-        count[m.codLote] = (count[m.codLote] || 0) + 1;
-        return { m, n: count[m.codLote] };
-      });
+    return bioNumber_((state.data.muestras || []).filter((m) => !bioIsEmpty_(m)));
   }
 
   function bioProblem_(m) {
@@ -3377,7 +3430,7 @@ QB.App = (() => {
     try {
       for (const { m, n } of list) {
         const data = {
-          fecha: QB.API.localDayKey(m.at || undefined),
+          fecha: bioDay_(m),
           medido_en: m.at,
           evaluador: state.data.evaluador,
           variedad: m.variedad,
@@ -3398,6 +3451,7 @@ QB.App = (() => {
           data,
           score: { rows: [] },
         });
+        bioCountCommit_(m, n);
       }
       clearEvalSession();
       goHome();
